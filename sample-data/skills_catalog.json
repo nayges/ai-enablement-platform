@@ -1,0 +1,69 @@
+{
+  "skills": [
+    {
+      "key": "prompting",
+      "label": "Prompting"
+    },
+    {
+      "key": "data_literacy",
+      "label": "Data literacy"
+    },
+    {
+      "key": "ai_ethics",
+      "label": "Responsible AI"
+    },
+    {
+      "key": "automation",
+      "label": "Automation"
+    },
+    {
+      "key": "evaluation",
+      "label": "Evaluation"
+    },
+    {
+      "key": "tool_fluency",
+      "label": "Tool fluency"
+    }
+  ],
+  "levels": [
+    "None",
+    "Aware",
+    "Practitioner",
+    "Advanced",
+    "Expert"
+  ],
+  "role_targets": {
+    "Analyst": {
+      "prompting": 3,
+      "data_literacy": 3,
+      "ai_ethics": 2,
+      "automation": 2,
+      "evaluation": 2,
+      "tool_fluency": 3
+    },
+    "Engineer": {
+      "prompting": 3,
+      "data_literacy": 3,
+      "ai_ethics": 2,
+      "automation": 4,
+      "evaluation": 3,
+      "tool_fluency": 3
+    },
+    "Manager": {
+      "prompting": 2,
+      "data_literacy": 2,
+      "ai_ethics": 3,
+      "automation": 1,
+      "evaluation": 2,
+      "tool_fluency": 2
+    },
+    "Specialist": {
+      "prompting": 2,
+      "data_literacy": 2,
+      "ai_ethics": 2,
+      "automation": 1,
+      "evaluation": 1,
+      "tool_fluency": 3
+    }
+  }
+}

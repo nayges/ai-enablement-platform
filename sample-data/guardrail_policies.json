@@ -1,0 +1,141 @@
+{
+  "policies": [
+    {
+      "key": "acceptable_use",
+      "title": "AI acceptable use",
+      "category": "usage",
+      "items": [
+        {
+          "key": "au_approved_tool",
+          "text": "Uses an approved AI tool or provider",
+          "required_for": "pilot",
+          "risk_levels": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        {
+          "key": "au_no_confidential",
+          "text": "No confidential data sent to unapproved services",
+          "required_for": "pilot",
+          "risk_levels": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "data_privacy",
+      "title": "Data privacy & protection",
+      "category": "privacy",
+      "items": [
+        {
+          "key": "dp_data_inventory",
+          "text": "Data sources and personal data fields documented",
+          "required_for": "pilot",
+          "risk_levels": [
+            "medium",
+            "high"
+          ]
+        },
+        {
+          "key": "dp_retention",
+          "text": "Retention and deletion rules agreed",
+          "required_for": "production",
+          "risk_levels": [
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "human_oversight",
+      "title": "Human oversight",
+      "category": "oversight",
+      "items": [
+        {
+          "key": "ho_review_step",
+          "text": "A human reviews outputs before they affect customers",
+          "required_for": "pilot",
+          "risk_levels": [
+            "high"
+          ]
+        },
+        {
+          "key": "ho_escalation",
+          "text": "Escalation path and kill switch documented",
+          "required_for": "production",
+          "risk_levels": [
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "quality_eval",
+      "title": "Quality & evaluation",
+      "category": "quality",
+      "items": [
+        {
+          "key": "qe_baseline",
+          "text": "Baseline metric measured before the pilot",
+          "required_for": "pilot",
+          "risk_levels": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        {
+          "key": "qe_eval_set",
+          "text": "Evaluation set and acceptance threshold agreed",
+          "required_for": "production",
+          "risk_levels": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        {
+          "key": "qe_bias_check",
+          "text": "Bias / fairness check completed",
+          "required_for": "production",
+          "risk_levels": [
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "Security",
+      "category": "security",
+      "items": [
+        {
+          "key": "sec_access",
+          "text": "Access limited to named roles",
+          "required_for": "production",
+          "risk_levels": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        {
+          "key": "sec_prompt_injection",
+          "text": "Prompt-injection and output-handling risks reviewed",
+          "required_for": "production",
+          "risk_levels": [
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    }
+  ]
+}

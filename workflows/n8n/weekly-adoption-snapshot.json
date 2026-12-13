@@ -1,0 +1,95 @@
+{
+  "name": "AI Enablement – weekly adoption snapshot (example)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "name": "Every Monday 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ENABLEMENT_API_URL}}/api/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"email\": \"{{$env.ENABLEMENT_BOT_EMAIL}}\", \"password\": \"{{$env.ENABLEMENT_BOT_PASSWORD}}\"}"
+      },
+      "name": "Login (service user)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ENABLEMENT_API_URL}}/api/analytics/snapshots",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$json.access_token}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"team_id\": 1, \"week_start\": \"{{$now.startOf('week').toISODate()}}\", \"active_users\": 0, \"sessions\": 0, \"minutes_saved\": 0}"
+      },
+      "name": "Post usage snapshot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 06:00": {
+      "main": [
+        [
+          {
+            "node": "Login (service user)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Login (service user)": {
+      "main": [
+        [
+          {
+            "node": "Post usage snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "meta": {
+    "note": "Example only, not executed in the build environment. Replace the zero values with an aggregate from your AI tool's usage export. Credentials come from n8n env vars, never from this file."
+  }
+}

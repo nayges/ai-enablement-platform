@@ -1,0 +1,152 @@
+{
+  "version": "2026.1",
+  "scale": [
+    "Not started",
+    "Ad hoc",
+    "Defined",
+    "Managed",
+    "Optimized"
+  ],
+  "dimensions": [
+    {
+      "key": "data",
+      "label": "Data",
+      "weight": 0.2,
+      "questions": [
+        {
+          "key": "data_1",
+          "text": "Data is catalogued and owners are known"
+        },
+        {
+          "key": "data_2",
+          "text": "Data quality is measured"
+        },
+        {
+          "key": "data_3",
+          "text": "Access to data for AI is governed"
+        },
+        {
+          "key": "data_4",
+          "text": "Sensitive data is classified"
+        }
+      ]
+    },
+    {
+      "key": "skills",
+      "label": "Skills",
+      "weight": 0.2,
+      "questions": [
+        {
+          "key": "skills_1",
+          "text": "Staff have basic AI literacy"
+        },
+        {
+          "key": "skills_2",
+          "text": "There are trained AI champions"
+        },
+        {
+          "key": "skills_3",
+          "text": "Engineers can build with AI APIs"
+        },
+        {
+          "key": "skills_4",
+          "text": "Managers can scope AI use cases"
+        }
+      ]
+    },
+    {
+      "key": "governance",
+      "label": "Governance",
+      "weight": 0.2,
+      "questions": [
+        {
+          "key": "governance_1",
+          "text": "An AI acceptable-use policy exists"
+        },
+        {
+          "key": "governance_2",
+          "text": "Use cases are risk-reviewed"
+        },
+        {
+          "key": "governance_3",
+          "text": "Human oversight is defined"
+        },
+        {
+          "key": "governance_4",
+          "text": "AI incidents have an owner"
+        }
+      ]
+    },
+    {
+      "key": "infrastructure",
+      "label": "Infrastructure",
+      "weight": 0.2,
+      "questions": [
+        {
+          "key": "infrastructure_1",
+          "text": "Approved AI tools are available"
+        },
+        {
+          "key": "infrastructure_2",
+          "text": "Cloud/compute is ready for AI"
+        },
+        {
+          "key": "infrastructure_3",
+          "text": "Integration APIs exist"
+        },
+        {
+          "key": "infrastructure_4",
+          "text": "Usage and cost are monitored"
+        }
+      ]
+    },
+    {
+      "key": "culture",
+      "label": "Culture",
+      "weight": 0.2,
+      "questions": [
+        {
+          "key": "culture_1",
+          "text": "Leadership sponsors AI"
+        },
+        {
+          "key": "culture_2",
+          "text": "Teams are encouraged to experiment"
+        },
+        {
+          "key": "culture_3",
+          "text": "Wins are shared"
+        },
+        {
+          "key": "culture_4",
+          "text": "Change management is planned"
+        }
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "min": 0,
+      "label": "Exploring"
+    },
+    {
+      "min": 40,
+      "label": "Experimenting"
+    },
+    {
+      "min": 60,
+      "label": "Scaling"
+    },
+    {
+      "min": 80,
+      "label": "Transforming"
+    }
+  ],
+  "recommendations": {
+    "data": "Stand up a lightweight data catalogue and name owners for the 10 datasets AI pilots need first.",
+    "skills": "Launch the AI Foundations learning path for every team and nominate one AI champion per team.",
+    "governance": "Adopt the acceptable-use policy and require a guardrail checklist before any pilot.",
+    "infrastructure": "Publish an approved-tools list and switch on usage and cost monitoring.",
+    "culture": "Run a monthly show-and-tell of AI wins with an executive sponsor present."
+  }
+}
