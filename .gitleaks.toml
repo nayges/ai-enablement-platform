@@ -4,4 +4,4 @@ useDefault = true
 [allowlist]
 description = "Test fixtures and documented local-only placeholders"
 paths = ['''tests/backend/.*\.py''']
-regexes = ['''enablement_local_dev''', '''enablement_ci_only''', '''change-me-local-only''', '''sk-test-not-real''', '''demo-mode-only-signing-secret-not-for-production''']
+regexes = ['''enablement_local_dev''', '''enablement_ci_only''', '''change-me-local-only''', '''sk-test-not-real''', '''demo-mode-only-signing-secret-not-for-production''', '''hours_saved_4w''', '''JWT_TTL_MINUTES''']
