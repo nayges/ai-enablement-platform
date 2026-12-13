@@ -12,4 +12,4 @@ Venv: /workspace/ai-enablement-platform/.venv (gitignored).
 - [x] frontend
 - [x] e2e (8) + screenshots (11)
 - [x] docs
-- [ ] publish + CI green
+- [x] published https://github.com/nayges/ai-enablement-platform ; CI run 49139558724 green (all 4 jobs)
