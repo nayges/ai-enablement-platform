@@ -1,14 +1,16 @@
 """Business logic: use cases + guardrails, training, prompt library, adoption analytics, audit."""
 from __future__ import annotations
 
+import csv
+import io
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import (AuditEvent, Employee, Enrollment, GuardrailCheck, LearningPath, PromptRating, PromptTemplate,
+from ..models import (USE_CASE_STATUSES, AuditEvent, Employee, Organization, Enrollment, GuardrailCheck, LearningPath, PromptRating, PromptTemplate,
                       PromptVersion, ReadinessAssessment, Team, UsageSnapshot, UseCase)
 from ..security import Actor
 from . import catalog, scoring
@@ -324,3 +326,182 @@ def training_summary(s: Session, org_id: str) -> dict:
 
 def monday(d: date) -> date:
     return d - timedelta(days=d.weekday())
+
+
+# ---------------- executive brief ----------------
+def _weakest(scores: dict) -> list[dict]:
+    return [{"dimension": k, "score": scores[k]} for k in sorted(scores, key=lambda k: (scores[k], k))[:2]]
+
+
+def _open_blockers(uc: UseCase) -> list[dict]:
+    """Guardrail items still blocking the use case's next gated stage (pilot, or production once piloting)."""
+    target = {"intake": "pilot", "evaluating": "pilot", "pilot": "production"}.get(uc.status)
+    return blocking_checks(uc, target) if target else []
+
+
+def recommended_actions(readiness: dict | None, portfolio: dict, skills: dict, adoption: dict) -> list[dict]:
+    """Deterministic, rule-based next steps grounded in the organization's own numbers."""
+    out: list[dict] = []
+    if readiness is None:
+        out.append({"priority": "high", "area": "readiness",
+                    "action": "Run a baseline readiness assessment to identify the weakest enablement dimensions."})
+    else:
+        recs = catalog.questionnaire()["recommendations"]
+        for w in readiness["weakest_dimensions"]:
+            out.append({"priority": "high" if w["score"] < 50 else "medium", "area": "readiness",
+                        "action": f"{w['dimension'].replace('_', ' ').capitalize()} scores {w['score']}/100. "
+                                  f"{recs.get(w['dimension'], 'Plan targeted improvements for this dimension.')}"})
+    blocked = portfolio["blocked_for_pilot"]
+    if blocked:
+        titles = ", ".join(b["title"] for b in blocked[:3])
+        more = f" and {len(blocked) - 3} more" if len(blocked) > 3 else ""
+        out.append({"priority": "high", "area": "guardrails",
+                    "action": f"Close open pilot guardrail items on {len(blocked)} use case(s) waiting for pilot: {titles}{more}."})
+    gap_key = skills["largest_gap"]
+    gap = skills["org_average_gap"].get(gap_key, 0.0) if gap_key else 0.0
+    if gap_key and gap > 0:
+        labels = {k["key"]: k["label"] for k in catalog.skills()["skills"]}
+        team = skills["teams_by_gap"][0]["team"] if skills["teams_by_gap"] else None
+        where = f", starting with {team}" if team else ""
+        out.append({"priority": "high" if gap >= 1.5 else "medium", "area": "skills",
+                    "action": f"Target the largest skill gap, {labels.get(gap_key, gap_key)} (average gap {gap} levels){where}."})
+    rate = adoption["latest_adoption_rate"]
+    if adoption["headcount"] and rate < 50:
+        out.append({"priority": "high" if rate < 25 else "medium", "area": "adoption",
+                    "action": f"Latest weekly adoption is {rate}% of headcount. Pair champions with low-adoption teams "
+                              "and share proven prompt templates."})
+    by_status = portfolio["by_status"]
+    early = by_status.get("intake", 0) + by_status.get("evaluating", 0)
+    later = by_status.get("pilot", 0) + by_status.get("production", 0)
+    if portfolio["total"] == 0:
+        out.append({"priority": "medium", "area": "portfolio",
+                    "action": "Collect use-case ideas from each team to build an initial prioritized backlog."})
+    elif early > later:
+        out.append({"priority": "medium", "area": "portfolio",
+                    "action": f"{early} use case(s) are still in intake or evaluation versus {later} in pilot or production. "
+                              "Evaluate the top priorities and move ready candidates into pilot."})
+    if not out:
+        out.append({"priority": "medium", "area": "program",
+                    "action": "Keep the current cadence: review readiness, guardrails and adoption monthly with sponsors."})
+    return sorted(out, key=lambda a: 0 if a["priority"] == "high" else 1)
+
+
+def executive_brief(s: Session, org_id: str, weeks: int = 12) -> dict:
+    weeks = max(1, min(int(weeks), 52))
+    org = s.get(Organization, org_id)
+    a = latest_assessment(s, org_id)
+    readiness = None
+    if a is not None:
+        readiness = {"overall": a.overall, "level": a.level, "assessed_on": a.assessed_on.isoformat(),
+                     "dimension_scores": dict(a.dimension_scores), "weakest_dimensions": _weakest(a.dimension_scores)}
+
+    ucs = s.scalars(select(UseCase).where(UseCase.org_id == org_id).order_by(UseCase.id)).all()
+    views = {u.id: use_case_view(u) for u in ucs}
+    by_status = {st: sum(1 for u in ucs if u.status == st) for st in USE_CASE_STATUSES}
+    blocked = []
+    for u in ucs:
+        if u.status in ("intake", "evaluating"):
+            bl = blocking_checks(u, "pilot")
+            if bl:
+                blocked.append({"id": u.id, "title": u.title, "status": u.status, "risk_level": u.risk_level,
+                                "blocker_count": len(bl), "gates": sorted({b["gate"] for b in bl})})
+    ranked = sorted(ucs, key=lambda u: (-views[u.id]["priority_score"], u.id))[:5]
+    top = [{"id": u.id, "title": u.title, "status": u.status, "risk_level": u.risk_level,
+            "quadrant": views[u.id]["quadrant"], "priority_score": views[u.id]["priority_score"],
+            "annual_benefit": views[u.id]["roi"]["annual_benefit"], "roi_pct": views[u.id]["roi"]["roi_pct"],
+            "open_blockers": len(_open_blockers(u))} for u in ranked]
+    portfolio = {"total": len(ucs), "by_status": by_status,
+                 "total_annual_benefit": round(sum(views[u.id]["roi"]["annual_benefit"] for u in ucs
+                                                   if u.status != "rejected"), 2),
+                 "blocked_for_pilot": blocked, "top_priorities": top}
+
+    heat = skills_heatmap(s, org_id)
+    teams = []
+    for r in heat["rows"]:
+        vals = list(r["gaps"].values())
+        teams.append({"team": r["team"], "employees": r["employees"],
+                      "average_gap": round(sum(vals) / len(vals), 2) if vals else 0.0})
+    teams.sort(key=lambda t: (-t["average_gap"], t["team"]))
+    skills = {"largest_gap": heat["largest_gap"], "org_average_gap": heat["org_average_gap"],
+              "training": training_summary(s, org_id), "teams_by_gap": teams}
+
+    ad = adoption(s, org_id, weeks)
+    adoption_out = {"headcount": ad["headcount"], "active_users_latest": ad["active_users_latest"],
+                    "active_users_change": ad["active_users_change"],
+                    "latest_adoption_rate": ad["weekly"][-1]["adoption_rate"] if ad["weekly"] else 0.0,
+                    "total_hours_saved": ad["total_hours_saved"],
+                    "pilot_to_production_rate": ad["pilot_to_production_rate"], "funnel": ad["funnel"]}
+
+    return {"organization": {"id": org.id, "name": org.name, "industry": org.industry, "employees": org.employees},
+            "generated_at": datetime.now(timezone.utc).isoformat(), "window_weeks": weeks, "readiness": readiness,
+            "portfolio": portfolio, "skills": skills, "adoption": adoption_out,
+            "recommended_actions": recommended_actions(readiness, portfolio, skills, adoption_out)}
+
+
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value) -> str:
+    """Render a cell and neutralize spreadsheet formula injection with a leading apostrophe."""
+    if value is None:
+        text = ""
+    elif isinstance(value, (list, tuple)):
+        text = "; ".join(csv_safe(v) for v in value)
+    elif isinstance(value, dict):
+        text = "; ".join(f"{k}: {csv_safe(v)}" for k, v in value.items())
+    else:
+        text = str(value)
+    return "'" + text if text.startswith(_FORMULA_PREFIXES) else text
+
+
+def executive_brief_csv(brief: dict) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    rows: list[tuple] = [("section", "item", "metric", "value", "detail")]
+    org = brief["organization"]
+    rows.append(("organization", org["id"], "name", org["name"], org["industry"]))
+    rows.append(("organization", org["id"], "employees", org["employees"], ""))
+    rows.append(("brief", "", "generated_at", brief["generated_at"], ""))
+    rows.append(("brief", "", "window_weeks", brief["window_weeks"], ""))
+    r = brief["readiness"]
+    if r is None:
+        rows.append(("readiness", "", "overall", "", "No assessment yet"))
+    else:
+        rows.append(("readiness", "", "overall", r["overall"], r["level"]))
+        rows.append(("readiness", "", "assessed_on", r["assessed_on"], ""))
+        for dim, score in r["dimension_scores"].items():
+            rows.append(("readiness", dim, "dimension_score", score, ""))
+        for wk in r["weakest_dimensions"]:
+            rows.append(("readiness", wk["dimension"], "weakest_dimension", wk["score"], ""))
+    p = brief["portfolio"]
+    rows.append(("portfolio", "", "total", p["total"], ""))
+    rows.append(("portfolio", "", "total_annual_benefit", p["total_annual_benefit"], ""))
+    for st, n in p["by_status"].items():
+        rows.append(("portfolio", st, "by_status", n, ""))
+    for b in p["blocked_for_pilot"]:
+        rows.append(("blocked_for_pilot", b["title"], "blocker_count", b["blocker_count"],
+                     f"id {b['id']}; {b['status']}; risk {b['risk_level']}; gates: {', '.join(b['gates'])}"))
+    for t in p["top_priorities"]:
+        rows.append(("top_priorities", t["title"], "priority_score", t["priority_score"],
+                     f"id {t['id']}; {t['status']}; risk {t['risk_level']}; {t['quadrant']}; "
+                     f"annual benefit {t['annual_benefit']}; ROI % {t['roi_pct']}; open blockers {t['open_blockers']}"))
+    sk = brief["skills"]
+    rows.append(("skills", sk["largest_gap"] or "", "largest_gap",
+                 sk["org_average_gap"].get(sk["largest_gap"], "") if sk["largest_gap"] else "", ""))
+    for k, v in sk["org_average_gap"].items():
+        rows.append(("skills", k, "org_average_gap", v, ""))
+    for k, v in sk["training"].items():
+        rows.append(("training", "", k, v, ""))
+    for t in sk["teams_by_gap"]:
+        rows.append(("teams_by_gap", t["team"], "average_gap", t["average_gap"], f"{t['employees']} employees"))
+    ad = brief["adoption"]
+    for k in ("headcount", "active_users_latest", "active_users_change", "latest_adoption_rate", "total_hours_saved",
+              "pilot_to_production_rate"):
+        rows.append(("adoption", "", k, ad[k], ""))
+    for f in ad["funnel"]:
+        rows.append(("adoption", f["stage"], "funnel", f["count"], ""))
+    for i, act in enumerate(brief["recommended_actions"], 1):
+        rows.append(("recommended_actions", act["area"], f"action_{i}", act["action"], act["priority"]))
+    for row in rows:
+        w.writerow([csv_safe(c) for c in row])
+    return buf.getvalue()

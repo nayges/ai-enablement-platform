@@ -1,18 +1,46 @@
+import { useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from '../api'
-import { Badge, ErrorBox, Kpi, Loading, PageHeader, Section } from '../components/ui'
+import { Badge, ErrorBox, Kpi, Loading, PageHeader, Section, Spinner } from '../components/ui'
 import { label, money, num, STATUS_CLS } from '../format'
 import { useLoad } from '../state'
 
+type ExportFormat = 'json' | 'csv'
+
 export default function Overview() {
   const { data: d, error, loading } = useLoad(() => api.dashboard())
+  const brief = useLoad(() => api.executiveBrief())
+  const [exporting, setExporting] = useState<ExportFormat | null>(null)
+  const [exportError, setExportError] = useState('')
+  const exportBrief = async (format: ExportFormat) => {
+    setExporting(format)
+    setExportError('')
+    try {
+      await api.exportExecutiveBrief(format)
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : 'Export failed')
+    } finally {
+      setExporting(null)
+    }
+  }
   if (loading && !d) return <Loading />
   if (error) return <ErrorBox message={error} />
   if (!d) return null
   const radar = d.readiness ? Object.entries(d.readiness.dimension_scores).map(([k, v]) => ({ dim: label(k), score: v })) : []
+  const actions = brief.data?.recommended_actions ?? []
   return (
     <>
-      <PageHeader title={d.organization.name} subtitle={`${d.organization.industry} · ${num(d.organization.employees)} employees · AI enablement overview`} />
+      <PageHeader title={d.organization.name} subtitle={`${d.organization.industry} · ${num(d.organization.employees)} employees · AI enablement overview`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {(['json', 'csv'] as ExportFormat[]).map((f) => (
+              <button key={f} className="btn-secondary" data-testid={`export-brief-${f}`} disabled={exporting !== null} onClick={() => exportBrief(f)}>
+                {exporting === f && <Spinner />}Export {f.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        } />
+      {exportError && <ErrorBox message={exportError} />}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi testId="kpi-readiness" label="Readiness" value={d.readiness ? `${d.readiness.overall}/100` : '—'} hint={d.readiness?.level} />
         <Kpi testId="kpi-active" label="Weekly active users" value={num(d.adoption.active_users_latest)} hint={d.adoption.active_users_change != null ? `${d.adoption.active_users_change >= 0 ? '+' : ''}${d.adoption.active_users_change} vs 4 weeks ago` : undefined} />
@@ -46,6 +74,23 @@ export default function Overview() {
           <p className="mt-3 text-xs text-slate-500">Training: {d.training.completed}/{d.training.enrollments} enrollments completed ({d.training.completion_rate}%).</p>
         </Section>
       </div>
+      <Section title="Recommended enablement actions" subtitle="Prioritized from readiness, guardrails, skills, adoption and the pipeline">
+        <div data-testid="recommended-actions">
+          {brief.loading && !brief.data ? <p className="text-sm text-slate-500" role="status">Loading recommendations…</p>
+            : brief.error ? <ErrorBox message={brief.error} />
+            : actions.length === 0 ? <p className="text-sm text-slate-500">No recommended actions right now.</p>
+            : (
+              <ol className="divide-y divide-slate-100">
+                {actions.map((a, i) => (
+                  <li key={`${a.area}-${i}`} className="flex items-start gap-3 py-2 text-sm">
+                    <Badge text={a.priority} cls={a.priority === 'high' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'} />
+                    <span className="min-w-0"><span className="font-medium text-slate-900">{label(a.area)}:</span> <span className="text-slate-700">{a.action}</span></span>
+                  </li>
+                ))}
+              </ol>
+            )}
+        </div>
+      </Section>
     </>
   )
 }

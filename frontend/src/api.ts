@@ -1,4 +1,4 @@
-import type { Adoption, AuditEvent, Dashboard, Employee, Enrollment, Heatmap, Matrix, Me, Meta, Path, Prompt, Questionnaire, Readiness, Team, TrainingSummary, UseCase } from './types'
+import type { Adoption, AuditEvent, Dashboard, Employee, Enrollment, Heatmap, Matrix, Me, Meta, Path, Prompt, Questionnaire, Readiness, Team, TrainingSummary, UseCase, ExecutiveBrief } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -64,4 +64,32 @@ export const api = {
   adoption: () => request<Adoption>('/api/analytics/adoption'),
   chat: (message: string) => send<{ answer: string; provider: string; fallback: boolean }>('POST', '/api/assistant/chat', { message }),
   audit: () => request<AuditEvent[]>('/api/audit'),
+  executiveBrief: (weeks = 12) => request<ExecutiveBrief>(`/api/analytics/executive-brief?weeks=${weeks}`),
+  exportExecutiveBrief: async (format: 'json' | 'csv', weeks = 12) => {
+    const headers: Record<string, string> = {}
+    const t = token()
+    if (t) headers.Authorization = `Bearer ${t}`
+    let res: Response
+    try {
+      res = await fetch(`/api/analytics/executive-brief/export?${new URLSearchParams({ format, weeks: String(weeks) })}`, { headers })
+    } catch {
+      throw new ApiError(0, 'Cannot reach the API server. Is the backend running?')
+    }
+    if (!res.ok) {
+      if (res.status === 401 && t) { sessionStorage.removeItem(TOKEN_KEY); window.dispatchEvent(new Event('auth-expired')) }
+      let detail = ''
+      try { detail = (await res.json()).detail ?? '' } catch { /* non-JSON */ }
+      throw new ApiError(res.status, detail || `Export failed (${res.status})`)
+    }
+    const blob = await res.blob()
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `enablement-brief.${format}`
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  },
 }

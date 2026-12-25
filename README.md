@@ -20,6 +20,7 @@ first, are people skilled up, are teams actually using AI, and are we doing it s
 | **Skills & training** | Skill targets per job role, a team × skill **gap heatmap**, learning paths, enrollments and module completion. Finishing a path raises the skills it awards. |
 | **Prompt & template library** | Versioned templates with `{{variables}}`, version history, one rating per user (1–5) and server-side rendering that rejects missing variables. |
 | **Adoption analytics** | Recharts views of weekly active users, adoption rate, usage by team, hours saved, and the pilot-to-production funnel and rate. |
+| **Executive brief & export** | The overview page lists prioritized, rule-based enablement actions drawn from the org's weakest readiness dimensions, use cases blocked for pilot, largest skill gap, adoption rate and pipeline. **Export JSON** and **Export CSV** download the full brief (readiness, portfolio, skills, adoption, actions); CSV values are neutralized against spreadsheet formula injection, and each export is written to the audit log. |
 | **AI enablement assistant** | An OpenAI-compatible provider interface. The default mock is deterministic and grounded in the org's own aggregates. If a real provider fails, the assistant falls back to the mock and says so. |
 | **Auth & roles** | JWT (HS256) with `admin`, `lead`, `contributor` and `viewer` roles. Data is scoped per organization (tenant isolation is tested). There is a write audit log. |
 | **Demo mode** | Three fictional organizations at different maturity levels, with one-click persona sign-in. |
@@ -77,7 +78,7 @@ With Docker: `cp .env.example .env && docker compose up --build`, then open http
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend (pytest, real PostgreSQL, Alembic schema) | `python -m pytest --cov=backend/app` | **47 passed, 99% line coverage** |
+| Backend (pytest, real PostgreSQL, Alembic schema) | `python -m pytest --cov=backend/app` | **54 passed, 99% line coverage** |
 | End-to-end (Playwright, Chromium) | `cd tests/e2e && npx playwright test enablement.spec.ts` | **8 passed** |
 | Frontend | `npm run lint && npm run build` | clean |
 

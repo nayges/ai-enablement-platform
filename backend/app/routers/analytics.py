@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends
+import json
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from ..config import Settings, get_settings
@@ -31,3 +34,24 @@ def chat(body: ChatIn, actor: Actor = Depends(roles(*ANY)), settings: Settings =
               fallback=out["fallback"], chars=len(body.message))
     session.commit()
     return out
+
+
+@router.get("/analytics/executive-brief")
+def executive_brief(weeks: int = 12, actor: Actor = Depends(roles(*ANY)), session: Session = Depends(get_session)):
+    return svc.executive_brief(session, actor.org_id, weeks)
+
+
+@router.get("/analytics/executive-brief/export")
+def executive_brief_export(format: Literal["json", "csv"] = "json", weeks: int = 12,
+                           actor: Actor = Depends(roles(*ANY)), session: Session = Depends(get_session)):
+    brief = svc.executive_brief(session, actor.org_id, weeks)
+    w = brief["window_weeks"]
+    if format == "csv":
+        body, media = svc.executive_brief_csv(brief), "text/csv; charset=utf-8"
+    else:
+        body, media = json.dumps(brief, indent=2, default=str), "application/json"
+    svc.audit(session, actor, actor.org_id, "analytics.brief_exported", "analytics", actor.org_id, format=format, weeks=w)
+    session.commit()
+    return Response(content=body, media_type=media, headers={
+        "Content-Disposition": f'attachment; filename="enablement-brief-{actor.org_id}.{format}"',
+        "X-Content-Type-Options": "nosniff"})

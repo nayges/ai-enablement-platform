@@ -33,3 +33,17 @@ export interface Employee { id: number; name: string; team: string; job_role: st
 export interface Prompt { id: number; slug: string; title: string; category: string; created_by: string | null; current_version: number; versions_count: number; rating_avg: number | null; rating_count: number; body: string; variables: string[]; versions?: { version: number; body: string; changelog: string; created_by: string | null }[] }
 export interface Team { id: number; name: string; headcount: number }
 export interface AuditEvent { id: number; actor_id: string | null; action: string; entity_type: string; entity_id: string; at: string; detail: Record<string, unknown> }
+export interface BriefAction { priority: 'high' | 'medium'; area: string; action: string }
+export interface ExecutiveBrief {
+  organization: { id: string; name: string; industry: string; employees: number }
+  generated_at: string; window_weeks: number
+  readiness: { overall: number; level: string; assessed_on: string; dimension_scores: Record<string, number>; weakest_dimensions: { dimension: string; score: number }[] } | null
+  portfolio: {
+    total: number; by_status: Record<string, number>; total_annual_benefit: number
+    blocked_for_pilot: { id: number; title: string; status: string; risk_level: string; blocker_count: number; gates: string[] }[]
+    top_priorities: { id: number; title: string; status: string; risk_level: string; quadrant: string; priority_score: number; annual_benefit: number; roi_pct: number | null; open_blockers: number }[]
+  }
+  skills: { largest_gap: string | null; org_average_gap: Record<string, number>; training: TrainingSummary; teams_by_gap: { team: string; employees: number; average_gap: number }[] }
+  adoption: { headcount: number; active_users_latest: number; active_users_change: number | null; latest_adoption_rate: number; total_hours_saved: number; pilot_to_production_rate: number | null; funnel: Funnel[] }
+  recommended_actions: BriefAction[]
+}

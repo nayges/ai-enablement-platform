@@ -24,6 +24,8 @@ All routes are under `/api`. Send `Authorization: Bearer <token>` except on heal
 | POST /prompts · /prompts/{id}/versions | admin, lead, contributor (contributors version their own) | Create / version |
 | POST /prompts/{id}/rate · /prompts/{id}/render | any | Rate 1–5 (one per user), fill variables |
 | GET /analytics/adoption[?weeks] | any | Adoption analytics |
+| GET /analytics/executive-brief[?weeks] | any | Executive brief: readiness, portfolio and pilot blockers, skills gaps, adoption, recommended actions (`weeks` 1–52, default 12) |
+| GET /analytics/executive-brief/export[?format=json\|csv&weeks] | any | Download the brief as JSON or CSV (CSV cells are neutralized against formula injection); audited as `analytics.brief_exported` |
 | POST /analytics/snapshots | admin, lead | Upsert weekly team aggregate (Monday, ≤ headcount) |
 | POST /assistant/chat | any | Ask the enablement assistant |
 | GET /audit | admin, lead | Org audit log |
